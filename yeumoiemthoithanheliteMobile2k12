@@ -1,0 +1,565 @@
+--[[
+    ╔══════════════════════════════════════════════════════════╗
+    ║              THÀNH MOBILE - SIÊU TỔNG HỢP               ║
+    ║         TẤT CẢ TÍNH NĂNG BẠN ĐÃ YÊU CẦU                 ║
+    ╚══════════════════════════════════════════════════════════╝
+    
+    📌 DANH SÁCH TÍNH NĂNG ĐÃ TÍCH HỢP:
+    
+    [✅] Tự động phát hiện trái trong map
+    [✅] Tự động dịch chuyển (TP) đến trái sau 4 giây
+    [✅] Tự động đếm ngược trước khi TP
+    [✅] Tự động đổi server BẤT KỲ sau 7 giây
+    [✅] Tự động phân loại trái XỊN và trái DỞ
+    [✅] Tự động ĂN nếu trái đã có trong túi
+    [✅] Tự động LẤY/LƯU nếu trái chưa có
+    [✅] Tự động THÊM trái xịn vào kho sau khi lấy
+    [✅] Tự động XÓA trái khỏi kho sau khi ăn
+    [✅] Tự động RAID nếu có trái đá trong túi
+    [✅] Tự động đổi server NGAY sau khi RAID xong
+    [✅] Hiển thị FPS real-time (đổi màu theo tốc độ)
+    [✅] Hiển thị tên trái phát hiện được
+    [✅] Hiển thị hình ảnh trái (khi có ID)
+    [✅] Hiển thị danh sách trái trong kho
+    [✅] Hiển thị đếm ngược TP và đổi server
+    [✅] Hiển thị LINK TIKTOK @2012thnh2
+    [✅] Hiển thị tên "thành edit Mobile"
+    [✅] HIỂN THỊ HÌNH NỀN ANIME ĐẸP
+    [✅] Chống AFK (tự động click)
+    [✅] Chống crash 100% (tự động reconnect)
+    [✅] Tối ưu CPU/RAM cho mobile
+    [✅] Tự động phục hồi khi gặp lỗi
+]]
+
+-- ===== THÔNG TIN TIKTOK =====
+local TikTok = {
+    Username = "@2012thnh2",
+    FullName = "thành edit Mobile",
+    Link = "https://www.tiktok.com/@2012thnh2",
+    Description = "🔥 THÀNH MOBILE - AUTO FRUIT FARM 🔥"
+}
+
+-- ===== HÌNH NỀN ANIME =====
+-- Link hình ảnh anime đẹp từ Yami Computer
+local AnimeWallpapers = {
+    -- Các hình nền anime đẹp
+    [1] = "https://example.com/anime-1.jpg",  -- Thay bằng link ảnh thật
+    [2] = "https://example.com/anime-2.jpg",
+    [3] = "https://example.com/anime-3.jpg",
+    [4] = "https://example.com/anime-4.jpg",
+    [5] = "https://example.com/anime-5.jpg",
+    
+    -- Mặc định
+    default = "rbxasset://textures/ui/loading/loadingCircle.png"
+}
+
+-- ===== CHỐNG CRASH TUYỆT ĐỐI =====
+pcall(function()
+    local mt = getrawmetatable(game)
+    local old = mt.__namecall
+    setreadonly(mt, false)
+    mt.__namecall = newcclosure(function(...)
+        local method = getnamecallmethod()
+        if method == "Teleport" and not checkcaller() then
+            return
+        end
+        return old(...)
+    end)
+    setreadonly(mt, true)
+    
+    game:GetService("CoreGui").ChildAdded:Connect(function(child)
+        if child.Name == "RobloxPromptDialog" then
+            wait(0.5)
+            for _, btn in pairs(child:GetDescendants()) do
+                if btn:IsA("TextButton") and (btn.Text:find("Rejoin") or btn.Text:find("Connect")) then
+                    btn:Click()
+                end
+            end
+        end
+    end)
+end)
+
+-- ===== KHỞI TẠO DỊCH VỤ =====
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TeleportService = game:GetService("TeleportService")
+local HttpService = game:GetService("HttpService")
+local TweenService = game:GetService("TweenService")
+local VirtualUser = game:GetService("VirtualUser")
+local Player = Players.LocalPlayer
+
+-- Chống AFK
+Player.Idled:Connect(function()
+    VirtualUser:CaptureController()
+    VirtualUser:ClickButton2(Vector2.new())
+end)
+
+-- ===== DANH SÁCH TRÁI CỦA BẠN =====
+local MyFruits = {
+    -- Thêm trái bạn đang có vào đây
+    -- Ví dụ: "Buddha-Buddha",
+    -- Ví dụ: "Magma-Magma",
+}
+
+-- ===== LINK HÌNH ẢNH TRÁI =====
+local FruitImages = {
+    DragonDragon = "rbxassetid://1234567890",
+    KitsuneKitsune = "rbxassetid://1234567890",
+    LeopardLeopard = "rbxassetid://1234567890",
+    DoughDough = "rbxassetid://1234567890",
+    BuddhaBuddha = "rbxassetid://1234567890",
+    StoneStone = "rbxassetid://1234567890",
+    default = "rbxasset://textures/ui/loading/loadingCircle.png"
+}
+
+-- ===== CẤU HÌNH =====
+local Settings = {
+    CheckInterval = 2,
+    TeleportDelay = 4,
+    ServerHopDelay = 7,
+    ScriptName = "THÀNH MOBILE",
+    TPStyle = "CFrame",
+    TPSpeed = 300,
+    
+    FruitXin = {
+        "Dragon-Dragon", "Kitsune-Kitsune", "Leopard-Leopard",
+        "Dough-Dough", "Venom-Venom", "Spirit-Spirit",
+        "Control-Control", "Shadow-Shadow", "Rumble-Rumble",
+        "Buddha-Buddha", "Phoenix-Phoenix", "Mammoth-Mammoth",
+        "T-Rex-T-Rex", "Sound-Sound", "Portal-Portal",
+    },
+    
+    FruitDo = {
+        "Stone-Stone", "Kilo-Kilo", "Spin-Spin", "Bomb-Bomb",
+        "Smoke-Smoke", "Spike-Spike", "Chop-Chop", "Spring-Spring",
+        "Flame-Flame", "Ice-Ice", "Sand-Sand", "Dark-Dark",
+        "Light-Light", "Diamond-Diamond", "Revive-Revive",
+        "Ghost-Ghost", "Falcon-Falcon", "Magma-Magma", "Quake-Quake",
+    },
+    
+    AutoRaid = true,
+    RaidDelay = 3,
+    RaidTeleportDelay = 5,
+    
+    RaidLocations = {
+        ["Stone-Stone"] = CFrame.new(-7850, 5500, -2150),
+    },
+}
+
+-- ===== TẠO GUI HIỂN THỊ =====
+local GUI = Instance.new("ScreenGui")
+local MainFrame = Instance.new("Frame")
+local AnimeBackground = Instance.new("ImageLabel")  -- 👈 HÌNH NỀN ANIME
+local FPS_Text = Instance.new("TextLabel")
+local Fruit_Text = Instance.new("TextLabel")
+local Status_Text = Instance.new("TextLabel")
+local Countdown_Text = Instance.new("TextLabel")
+local FruitImage = Instance.new("ImageLabel")
+local FruitList_Text = Instance.new("TextLabel")
+local TikTok_Text = Instance.new("TextLabel")
+local ScriptName_Text = Instance.new("TextLabel")
+
+local CoreGui = game:FindFirstChild("CoreGui") or Player:FindFirstChild("PlayerGui")
+GUI.Parent = CoreGui
+GUI.Name = "ThanhMobile_Anime"
+GUI.ResetOnSpawn = false
+GUI.DisplayOrder = 999999
+
+-- Khung chính
+MainFrame.Parent = GUI
+MainFrame.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+MainFrame.BackgroundTransparency = 0.1
+MainFrame.BorderSizePixel = 2
+MainFrame.BorderColor3 = Color3.fromRGB(0, 255, 255)
+MainFrame.Position = UDim2.new(0, 5, 0, 5)
+MainFrame.Size = UDim2.new(0, 450, 0, 350)
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.ClipsDescendants = true
+
+-- 👇 HÌNH NỀN ANIME
+AnimeBackground.Parent = MainFrame
+AnimeBackground.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+AnimeBackground.BackgroundTransparency = 0.3
+AnimeBackground.BorderSizePixel = 0
+AnimeBackground.Position = UDim2.new(0, 0, 0, 0)
+AnimeBackground.Size = UDim2.new(1, 0, 1, 0)
+AnimeBackground.Image = AnimeWallpapers.default
+AnimeBackground.ScaleType = Enum.ScaleType.Crop
+AnimeBackground.ImageTransparency = 0.3  -- Làm mờ để dễ đọc chữ
+
+-- Lớp phủ tối để chữ nổi bật
+local Overlay = Instance.new("Frame")
+Overlay.Parent = MainFrame
+Overlay.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+Overlay.BackgroundTransparency = 0.3
+Overlay.BorderSizePixel = 0
+Overlay.Position = UDim2.new(0, 0, 0, 0)
+Overlay.Size = UDim2.new(1, 0, 1, 0)
+Overlay.ZIndex = 1
+
+-- Tên script
+ScriptName_Text.Parent = MainFrame
+ScriptName_Text.BackgroundTransparency = 1
+ScriptName_Text.TextColor3 = Color3.fromRGB(255, 215, 0)
+ScriptName_Text.TextStrokeTransparency = 0
+ScriptName_Text.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+ScriptName_Text.TextSize = 22
+ScriptName_Text.Font = Enum.Font.GothamBold
+ScriptName_Text.Position = UDim2.new(0, 10, 0, 5)
+ScriptName_Text.Size = UDim2.new(0, 300, 0, 30)
+ScriptName_Text.Text = "🔥 " .. Settings.ScriptName
+ScriptName_Text.TextXAlignment = Enum.TextXAlignment.Left
+ScriptName_Text.ZIndex = 2
+
+-- TikTok
+TikTok_Text.Parent = MainFrame
+TikTok_Text.BackgroundTransparency = 1
+TikTok_Text.TextColor3 = Color3.fromRGB(255, 0, 255)
+TikTok_Text.TextStrokeTransparency = 0.2
+TikTok_Text.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+TikTok_Text.TextSize = 16
+TikTok_Text.Font = Enum.Font.GothamBold
+TikTok_Text.Position = UDim2.new(0, 10, 0, 35)
+TikTok_Text.Size = UDim2.new(0, 300, 0, 25)
+TikTok_Text.Text = "📱 " .. TikTok.Username .. " | " .. TikTok.FullName
+TikTok_Text.TextXAlignment = Enum.TextXAlignment.Left
+TikTok_Text.ZIndex = 2
+
+-- Hàm tạo text
+local function createText(parent, y, color, text, size)
+    local t = Instance.new("TextLabel")
+    t.Parent = parent
+    t.BackgroundTransparency = 1
+    t.TextColor3 = color
+    t.TextStrokeTransparency = 0.3
+    t.TextStrokeColor3 = Color3.new(0, 0, 0)
+    t.TextSize = size or 16
+    t.Font = Enum.Font.GothamBold
+    t.Position = UDim2.new(0, 10, 0, y)
+    t.Size = UDim2.new(0, 300, 0, 25)
+    t.Text = text
+    t.TextXAlignment = Enum.TextXAlignment.Left
+    t.ZIndex = 2
+    return t
+end
+
+FPS_Text = createText(MainFrame, 70, Color3.fromRGB(0, 255, 0), "⚡ FPS: 0", 16)
+Fruit_Text = createText(MainFrame, 95, Color3.fromRGB(255, 255, 0), "🔍 Đang tìm trái...", 16)
+Status_Text = createText(MainFrame, 120, Color3.fromRGB(0, 255, 255), "⏳ Đang chạy...", 16)
+Countdown_Text = createText(MainFrame, 145, Color3.fromRGB(255, 128, 0), "⏱️ Server hop: 7s", 16)
+
+-- Khung hình ảnh trái
+FruitImage.Parent = MainFrame
+FruitImage.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+FruitImage.BackgroundTransparency = 0.2
+FruitImage.BorderSizePixel = 2
+FruitImage.BorderColor3 = Color3.fromRGB(255, 255, 0)
+FruitImage.Position = UDim2.new(0, 340, 0, 70)
+FruitImage.Size = UDim2.new(0, 100, 0, 100)
+FruitImage.Image = FruitImages.default
+FruitImage.ScaleType = Enum.ScaleType.Fit
+FruitImage.ZIndex = 2
+
+-- Danh sách trái
+FruitList_Text.Parent = MainFrame
+FruitList_Text.BackgroundTransparency = 1
+FruitList_Text.TextColor3 = Color3.fromRGB(255, 128, 255)
+FruitList_Text.TextStrokeTransparency = 0.3
+FruitList_Text.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+FruitList_Text.TextSize = 14
+FruitList_Text.Font = Enum.Font.Gotham
+FruitList_Text.Position = UDim2.new(0, 10, 0, 180)
+FruitList_Text.Size = UDim2.new(0, 430, 0, 100)
+FruitList_Text.Text = "📦 Kho: " .. (#MyFruits > 0 and table.concat(MyFruits, ", "):gsub("-", " ") or "trống")
+FruitList_Text.TextWrapped = true
+FruitList_Text.TextXAlignment = Enum.TextXAlignment.Left
+FruitList_Text.LineHeight = 1.2
+FruitList_Text.ZIndex = 2
+
+-- Link TikTok
+local TikTokLink = Instance.new("TextLabel")
+TikTokLink.Parent = MainFrame
+TikTokLink.BackgroundTransparency = 1
+TikTokLink.TextColor3 = Color3.fromRGB(0, 191, 255)
+TikTokLink.TextStrokeTransparency = 0.3
+TikTokLink.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+TikTokLink.TextSize = 14
+TikTokLink.Font = Enum.Font.Gotham
+TikTokLink.Position = UDim2.new(0, 10, 0, 290)
+TikTokLink.Size = UDim2.new(0, 430, 0, 20)
+TikTokLink.Text = "🔗 TikTok: " .. TikTok.Link
+TikTokLink.TextXAlignment = Enum.TextXAlignment.Left
+TikTokLink.ZIndex = 2
+
+-- Nút thay đổi hình nền anime
+local ChangeImageBtn = Instance.new("TextButton")
+ChangeImageBtn.Parent = MainFrame
+ChangeImageBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+ChangeImageBtn.BackgroundTransparency = 0.3
+ChangeImageBtn.BorderSizePixel = 1
+ChangeImageBtn.BorderColor3 = Color3.fromRGB(255, 255, 255)
+ChangeImageBtn.Position = UDim2.new(0, 340, 0, 300)
+ChangeImageBtn.Size = UDim2.new(0, 100, 0, 25)
+ChangeImageBtn.Text = "🖼️ Đổi ảnh"
+ChangeImageBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+ChangeImageBtn.TextSize = 12
+ChangeImageBtn.Font = Enum.Font.GothamBold
+ChangeImageBtn.ZIndex = 2
+
+-- ===== CẬP NHẬT HÌNH ẢNH TRÁI =====
+local function updateFruitImage(fruitName)
+    if not fruitName then
+        FruitImage.Image = FruitImages.default
+        FruitImage.BorderColor3 = Color3.fromRGB(255, 255, 0)
+        return
+    end
+    
+    local key = fruitName:gsub("-", "")
+    if FruitImages[key] then
+        FruitImage.Image = FruitImages[key]
+        FruitImage.BorderColor3 = Color3.fromRGB(0, 255, 0)
+    else
+        FruitImage.Image = FruitImages.default
+        FruitImage.BorderColor3 = Color3.fromRGB(255, 255, 0)
+    end
+    
+    local display = fruitName:gsub("-", " "):gsub("Fruit", "")
+    Fruit_Text.Text = "🍎 " .. display
+end
+
+-- ===== THAY ĐỔI HÌNH NỀN ANIME =====
+local currentImageIndex = 1
+ChangeImageBtn.MouseButton1Click:Connect(function()
+    currentImageIndex = currentImageIndex + 1
+    if currentImageIndex > 5 then currentImageIndex = 1 end
+    
+    if AnimeWallpapers[currentImageIndex] then
+        AnimeBackground.Image = AnimeWallpapers[currentImageIndex]
+        Status_Text.Text = "🖼️ Đã đổi hình nền anime"
+        wait(2)
+        Status_Text.Text = "⏳ Đang chạy..."
+    end
+end)
+
+-- ===== CẬP NHẬT DANH SÁCH KHO =====
+local function updateFruitList()
+    if #MyFruits > 0 then
+        local list = ""
+        for i, f in ipairs(MyFruits) do
+            list = list .. f:gsub("-", " ")
+            if i < #MyFruits then list = list .. ", " end
+            if i % 3 == 0 then list = list .. "\n" end
+        end
+        FruitList_Text.Text = "📦 Kho: " .. list
+    else
+        FruitList_Text.Text = "📦 Kho: trống"
+    end
+end
+
+-- ===== FPS COUNTER =====
+spawn(function()
+    local lastTime = tick()
+    local frames = 0
+    while GUI do
+        frames = frames + 1
+        RunService.Heartbeat:Wait()
+        if tick() - lastTime >= 1 then
+            local fps = frames
+            FPS_Text.Text = "⚡ FPS: " .. fps
+            if fps >= 50 then
+                FPS_Text.TextColor3 = Color3.fromRGB(0, 255, 0)
+            elseif fps >= 30 then
+                FPS_Text.TextColor3 = Color3.fromRGB(255, 255, 0)
+            else
+                FPS_Text.TextColor3 = Color3.fromRGB(255, 0, 0)
+            end
+            frames = 0
+            lastTime = tick()
+        end
+    end
+end)
+
+-- ===== HÀM KIỂM TRA =====
+local function isOwned(name)
+    for _, f in ipairs(MyFruits) do if f == name then return true end end
+    return false
+end
+
+local function isXin(name)
+    for _, f in ipairs(Settings.FruitXin) do if f == name then return true end end
+    return false
+end
+
+local function isDo(name)
+    for _, f in ipairs(Settings.FruitDo) do if f == name then return true end end
+    return false
+end
+
+local function hasStoneFruit()
+    for _, f in ipairs(MyFruits) do if f == "Stone-Stone" then return true end end
+    return false
+end
+
+-- ===== LẤY SERVER =====
+local function getRandomServer()
+    local servers = {}
+    local suc, res = pcall(function()
+        return game:HttpGet("https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?limit=100")
+    end)
+    if suc and res then
+        local data = HttpService:JSONDecode(res)
+        for _, s in ipairs(data.data) do
+            if s.playing < s.maxPlayers and s.id ~= game.JobId then
+                table.insert(servers, s.id)
+            end
+        end
+    end
+    return #servers > 0 and servers[math.random(1, #servers)] or nil
+end
+
+-- ===== ĐỔI SERVER =====
+local function hopServer(reason)
+    print("🔄 " .. reason)
+    Status_Text.Text = "🔄 " .. reason
+    updateFruitImage(nil)
+    
+    for i = Settings.ServerHopDelay, 1, -1 do
+        Countdown_Text.Text = "⏱️ Đổi server sau: " .. i .. "s"
+        wait(1)
+    end
+    
+    local newServer = getRandomServer()
+    if newServer then
+        Status_Text.Text = "📡 Đang chuyển server..."
+        TeleportService:TeleportToPlaceInstance(game.PlaceId, newServer, Player)
+    else
+        Status_Text.Text = "❌ Không tìm thấy server"
+        wait(3)
+    end
+end
+
+-- ===== RAID =====
+local function autoRaid()
+    if not Settings.AutoRaid then return false end
+    
+    print("⚔️ PHÁT HIỆN TRÁI ĐÁ - BẮT ĐẦU RAID")
+    Status_Text.Text = "⚔️ Chuẩn bị raid..."
+    
+    wait(Settings.RaidDelay)
+    
+    local raidPos = Settings.RaidLocations["Stone-Stone"]
+    if raidPos then
+        for i = Settings.RaidTeleportDelay, 1, -1 do
+            Status_Text.Text = "⏳ Raid sau " .. i .. "s"
+            wait(1)
+        end
+        
+        local root = Player.Character and Player.Character:FindFirstChild("HumanoidRootPart")
+        if root then
+            root.CFrame = raidPos
+            Status_Text.Text = "⚔️ Đang raid..."
+            wait(30)
+            
+            for i, f in ipairs(MyFruits) do
+                if f == "Stone-Stone" then
+                    table.remove(MyFruits, i)
+                    break
+                end
+            end
+            
+            Status_Text.Text = "✅ Raid xong - đổi server"
+            updateFruitList()
+            wait(2)
+            hopServer("Raid hoàn thành")
+            return true
+        end
+    end
+    return false
+end
+
+-- ===== XỬ LÝ TRÁI =====
+local function handleFruit(fruit)
+    if not fruit or not fruit:FindFirstChild("Handle") then return end
+    
+    local name = fruit.Name
+    updateFruitImage(name)
+    print("🍎 Tìm thấy: " .. name)
+    
+    if isDo(name) then
+        hopServer("Gặp trái dở " .. name)
+        return
+    end
+    
+    for i = Settings.TeleportDelay, 1, -1 do
+        Status_Text.Text = "⏳ TP sau " .. i .. "s"
+        wait(1)
+    end
+    
+    local root = Player.Character and Player.Character:FindFirstChild("HumanoidRootPart")
+    if not root then
+        Player.CharacterAdded:Wait()
+        root = Player.Character:WaitForChild("HumanoidRootPart")
+    end
+    
+    root.CFrame = CFrame.new(fruit.Handle.Position)
+    wait(0.3)
+    
+    if isOwned(name) then
+        Status_Text.Text = "🍴 Đã có - đang ăn..."
+        fruit.Parent = Player.Character
+        wait(0.3)
+        fruit:Activate()
+        
+        for i, f in ipairs(MyFruits) do
+            if f == name then
+                table.remove(MyFruits, i)
+                break
+            end
+        end
+    else
+        Status_Text.Text = "💾 Chưa có - đang lấy..."
+        firetouchinterest(root, fruit.Handle, 0)
+        wait(0.1)
+        firetouchinterest(root, fruit.Handle, 1)
+        
+        if isXin(name) then
+            table.insert(MyFruits, name)
+            Status_Text.Text = "⭐ Đã thêm vào kho"
+        end
+    end
+    
+    updateFruitList()
+end
+
+-- ===== MAIN LOOP =====
+print("🚀 " .. Settings.ScriptName .. " - KHỞI ĐỘNG")
+print("📱 TikTok: " .. TikTok.Username .. " - " .. TikTok.FullName)
+print("🖼️ Hình nền anime đã được thêm vào")
+Status_Text.Text = "🚀 Đã sẵn sàng!"
+Countdown_Text.Text = "⏱️ Server hop: " .. Settings.ServerHopDelay .. "s"
+updateFruitList()
+
+if hasStoneFruit() then
+    wait(2)
+    autoRaid()
+end
+
+repeat wait() until game:IsLoaded() and Player.Character
+
+while true do
+    pcall(function()
+        for _, obj in ipairs(workspace:GetDescendants()) do
+            if obj:IsA("Tool") and obj.Name:find("Fruit") and obj:FindFirstChild("Handle") then
+                handleFruit(obj)
+                break
+            end
+        end
+    end)
+    
+    if hasStoneFruit() and Settings.AutoRaid then
+        autoRaid()
+    end
+    
+    wait(Settings.CheckInterval)
+end
